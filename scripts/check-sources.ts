@@ -2,13 +2,20 @@
 // request the engine makes, and prints the outcome per board:
 //   npm run sources:check            (all boards)
 //   npm run sources:check -- ashby   (one provider)
+//   npm run sources:check -- --strict greenhouse:anthropic ashby:linear
 // Read-only: no database access, no secrets. Run it from a machine that can
 // reach boards-api.greenhouse.io, api.lever.co and api.ashbyhq.com.
 import { COMPANY_BOARDS } from '../lib/engine/companies'
 import { fetchBoard, SourceError } from '../lib/engine/sources'
 
-const only = process.argv[2]
-const boards = COMPANY_BOARDS.filter(b => !only || b.provider === only)
+const args = process.argv.slice(2)
+const strict = args.includes('--strict')
+const selectors = args.filter(arg => arg !== '--strict')
+const matches = (board: (typeof COMPANY_BOARDS)[number], selector: string) =>
+  board.provider === selector || `${board.provider}:${board.slug}` === selector
+const unknown = selectors.filter(selector => !COMPANY_BOARDS.some(board => matches(board, selector)))
+if (unknown.length) throw new Error(`Unknown source selector: ${unknown.join(', ')}`)
+const boards = COMPANY_BOARDS.filter(board => !selectors.length || selectors.some(selector => matches(board, selector)))
 const rows: { provider: string; slug: string; company: string; outcome: string; status: string; jobs: string }[] = []
 
 for (let i = 0; i < boards.length; i += 6) {
@@ -30,3 +37,4 @@ console.table(rows)
 const summary: Record<string, Record<string, number>> = {}
 for (const r of rows) (summary[r.provider] ??= {})[r.outcome] = (summary[r.provider][r.outcome] ?? 0) + 1
 console.log(JSON.stringify(summary, null, 2))
+if (strict && rows.some(row => row.outcome !== 'ok')) process.exitCode = 1
