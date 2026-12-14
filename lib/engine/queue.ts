@@ -379,6 +379,16 @@ export async function runTask(admin: SupabaseClient, task: Task, now = new Date(
     case 'decide_preparation':
       return runDecideTask(admin, task)
     case 'prepare_package': {
+      const packageId = typeof task.payload.package_id === 'string' ? task.payload.package_id : undefined
+      // A reservation can outlive the paid period, especially during a provider outage.
+      // Recheck entitlement before deferring or spending AI credits on queued work.
+      if (!task.user_id) throw new Error('Package task has no user')
+      const { data: access, error: accessError } = await admin.rpc('has_active_access', { uid: task.user_id })
+      if (accessError) throw accessError
+      if (!access) {
+        if (task.opportunity_id) await failPackage(admin, task.opportunity_id, 'Subscription access ended before preparation.', packageId)
+        return complete(admin, task)
+      }
       const blockedUntil = await preparationBlockedUntil(admin, now)
       if (blockedUntil) {
         const { error } = await admin.from('engine_tasks').update({
@@ -388,7 +398,6 @@ export async function runTask(admin: SupabaseClient, task: Task, now = new Date(
         if (error) throw error
         return
       }
-      const packageId = typeof task.payload.package_id === 'string' ? task.payload.package_id : undefined
       await generatePackage(admin, task.opportunity_id!, packageId)
       return complete(admin, task)
     }
