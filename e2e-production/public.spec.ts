@@ -8,9 +8,6 @@ test('public customer entry points work without horizontal overflow', async ({ p
   await expect(page.getByText('All rights reserved.', { exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Terms' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Privacy' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Careerely on LinkedIn' })).toHaveAttribute('href', 'https://www.linkedin.com/company/careerely/')
-  await expect(page.getByRole('link', { name: 'Careerely on Instagram' })).toHaveAttribute('href', 'https://www.instagram.com/careerely.ai')
-  await expect(page.getByRole('link', { name: 'Careerely on X' })).toHaveAttribute('href', 'https://x.com/careerely_ai')
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
 
   await page.goto('/login')
@@ -24,6 +21,13 @@ test('public customer entry points work without horizontal overflow', async ({ p
   await expect(page.getByLabel('Email')).toBeVisible()
   await expect(page.getByLabel('Password')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+})
+
+test('public social links point to the official Careerely accounts', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('link', { name: 'Careerely on LinkedIn', exact: true })).toHaveAttribute('href', /^https:\/\/www\.linkedin\.com\/company\/careerely\/?$/)
+  await expect(page.getByRole('link', { name: 'Careerely on Instagram', exact: true })).toHaveAttribute('href', /^https:\/\/www\.instagram\.com\/careerely\.ai\/?$/)
+  await expect(page.getByRole('link', { name: /^(Careerely on )(Twitter \/ )?X$/ })).toHaveAttribute('href', /^https:\/\/x\.com\/careerely_ai\/?$/)
 })
 
 test('legal pages and production health are available', async ({ page, request }) => {
