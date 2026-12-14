@@ -11,7 +11,7 @@ vi.mock('../../lib/engine/scan', () => ({
 }))
 
 import { decidePreparation, failPackage, generatePackage } from '../../lib/engine/prepare'
-import { finalizeRun } from '../../lib/engine/scan'
+import { evaluateBatch, finalizeRun } from '../../lib/engine/scan'
 import {
   AI_FAILURE_COOLDOWN_MS,
   errorMessage,
@@ -142,6 +142,32 @@ describe('queue recovery', () => {
     expect(generatePackage).not.toHaveBeenCalled()
     expect(failPackage).not.toHaveBeenCalled()
     expect(writes).toEqual([])
+  })
+
+  it('stops a running scan before another AI batch when access ends', async () => {
+    const { admin, writes } = database({ activeAccess: false })
+    await runTask(admin, { ...task, kind: 'scan_search', opportunity_id: null, payload: { phase: 'evaluate', run_id: 'run' } })
+    expect(admin.rpc).toHaveBeenCalledWith('has_active_access', { uid: 'user' })
+    expect(evaluateBatch).not.toHaveBeenCalled()
+    expect(writes).toEqual([
+      { table: 'search_runs', values: expect.objectContaining({ status: 'failed', error: 'Subscription access ended before evaluation.' }) },
+      { table: 'engine_tasks', values: expect.objectContaining({ status: 'done' }) },
+    ])
+  })
+
+  it('fails closed if a running scan cannot verify access', async () => {
+    const { admin, writes } = database({ accessError: new Error('access unavailable') })
+    await expect(runTask(admin, { ...task, kind: 'scan_search', payload: { phase: 'evaluate', run_id: 'run' } })).rejects.toThrow('access unavailable')
+    expect(evaluateBatch).not.toHaveBeenCalled()
+    expect(writes).toEqual([])
+  })
+
+  it('continues a running scan when access is active', async () => {
+    const { admin, writes } = database()
+    vi.mocked(evaluateBatch).mockResolvedValueOnce({ remaining: 0 })
+    await runTask(admin, { ...task, kind: 'scan_search', payload: { phase: 'evaluate', run_id: 'run' } })
+    expect(evaluateBatch).toHaveBeenCalledWith(admin, 'run')
+    expect(writes[0].values).toMatchObject({ status: 'queued', payload: { phase: 'finalize', run_id: 'run' } })
   })
 
   it('does not reserve more quota while preparation is blocked', async () => {
