@@ -327,6 +327,9 @@ describe.skipIf(!reachable)('Opportunity Engine (local Supabase)', () => {
   })
 
   it('lets an over-cap role compete again and skips an unevaluable role until its inputs change', async () => {
+    // Advance only the local test fixture past the production 24h recheck cooldown.
+    const { error: ageError } = await admin.from('candidate_evaluations').update({ evaluated_at: new Date(Date.now() - 25 * 3_600_000).toISOString() }).eq('search_id', searchId).eq('status', 'not_selected')
+    if (ageError) throw ageError
     const { count: before } = await admin.from('rejections').select('id', { count: 'exact', head: true }).eq('search_id', searchId)
     await admin.from('engine_tasks').insert({ kind: 'scan_search', user_id: userId, search_id: searchId, payload: { phase: 'start', trigger: 'nightly', day: 'second-scan' } })
     for (let i = 0; i < 30; i++) {
@@ -423,12 +426,13 @@ describe.skipIf(!reachable)('Opportunity Engine (local Supabase)', () => {
   })
 
   it('does not search or prepare for accounts without an active subscription', async () => {
-    const { data: search } = await admin
+    const { data: search, error: searchError } = await admin
       .from('searches')
-      .insert({ user_id: readOnlyUserId, name: 'x', status: 'paused', target_roles: ['Account Executive'] })
+      .insert({ user_id: readOnlyUserId, name: 'x', status: 'paused', target_roles: ['Account Executive'], work_styles: ['remote'] })
       .select('id')
       .single()
-    // Force-activate as the service role to simulate a lapsed subscription on an active search.
+    if (searchError) throw searchError
+    // Explicitly queue work for an account with no active subscription.
     await admin.from('engine_tasks').insert({ kind: 'scan_search', user_id: readOnlyUserId, search_id: search!.id, payload: { phase: 'start', trigger: 'nightly' } })
     await engine.runWorker(admin, { budgetMs: 10_000 })
     const { count } = await admin.from('search_runs').select('id', { count: 'exact', head: true }).eq('user_id', readOnlyUserId)

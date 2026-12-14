@@ -56,9 +56,9 @@ describe.skipIf(!reachable)('subscription sync and plan limits (D6)', () => {
     await syncSubscription(admin, stripeReturning('price_pro'), subId, userId)
     const ago = (days: number) => new Date(Date.now() - days * DAY * 1000).toISOString()
     const { error: insertError } = await admin.from('searches').insert([
-      { user_id: userId, name: 'A · from profile', status: 'active', created_from_profile: true, created_at: ago(1) },
-      { user_id: userId, name: 'B · oldest', status: 'active', created_from_profile: false, created_at: ago(5) },
-      { user_id: userId, name: 'C · newest', status: 'active', created_from_profile: false, created_at: ago(0.1) },
+      { user_id: userId, name: 'A · from profile', status: 'active', target_roles: ['Account Executive'], work_styles: ['remote'], created_from_profile: true, created_at: ago(1) },
+      { user_id: userId, name: 'B · oldest', status: 'active', target_roles: ['Account Executive'], work_styles: ['remote'], created_from_profile: false, created_at: ago(5) },
+      { user_id: userId, name: 'C · newest', status: 'active', target_roles: ['Account Executive'], work_styles: ['remote'], created_from_profile: false, created_at: ago(0.1) },
     ])
     if (insertError) throw insertError
   })
