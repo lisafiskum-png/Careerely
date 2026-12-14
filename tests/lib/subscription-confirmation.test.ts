@@ -16,7 +16,7 @@ beforeEach(() => {
 })
 
 describe('subscription confirmation email', () => {
-  it('confirms the created account, paid plan and next billing date', () => {
+  it('confirms the paid plan and next billing date for new and returning users', () => {
     const message = subscriptionConfirmationMessage({
       firstName: 'John',
       plan: 'pro',
@@ -24,7 +24,7 @@ describe('subscription confirmation email', () => {
     })
 
     expect(message.subject).toBe('Welcome to Careerely — your Pro plan is active')
-    expect(message.text).toContain('Careerely account has been created')
+    expect(message.text).not.toContain('account has been created')
     expect(message.text).toContain('Pro subscription is active at $49/month')
     expect(message.text).toContain('9 November 2026')
     expect(message.html).toContain('manage or cancel your subscription')
@@ -36,34 +36,24 @@ describe('subscription confirmation email', () => {
     expect(message.html).not.toContain('Hi <John & Co>')
   })
 
-  it('uses the Stripe event as the idempotency key for safe webhook retries', async () => {
-    const profileRead = {
-      select: () => profileRead,
-      eq: () => profileRead,
-      single: async () => ({ data: { first_name: 'John', subscription_confirmation_sent_at: null }, error: null }),
+  it('records delivery against the subscription, not the profile', async () => {
+    const insert = vi.fn().mockResolvedValue({ error: null })
+    const db = {
+      select: () => db,
+      eq: () => db,
+      maybeSingle: async () => ({ data: null }),
+      single: async () => ({ data: { first_name: 'John' } }),
+      insert,
     }
-    const profileUpdate = {
-      update: () => profileUpdate,
-      eq: () => profileUpdate,
-      is: async () => ({ error: null }),
-    }
-    let profileCall = 0
     const admin = {
-      from: () => profileCall++ === 0 ? profileRead : profileUpdate,
-      auth: { admin: { getUserById: async () => ({ data: { user: { email: 'john@example.com' } }, error: null }) } },
+      from: () => db,
+      auth: { admin: { getUserById: async () => ({ data: { user: { email: 'john@example.com' } } }) } },
     }
-
-    await sendSubscriptionConfirmation(
-      admin as never,
-      'user-1',
-      'pro',
-      '2026-11-09T00:00:00.000Z',
-      'evt_checkout_123',
-    )
-
+    await sendSubscriptionConfirmation(admin as never, 'user-1', 'pro', null, 'sub_123')
     expect(mocks.send).toHaveBeenCalledWith(
       expect.objectContaining({ to: 'john@example.com' }),
-      { idempotencyKey: 'subscription-confirmation/evt_checkout_123' },
+      { idempotencyKey: 'subscription-confirmation/sub_123' },
     )
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ id: 'subscription-confirmation/sub_123' }))
   })
 })

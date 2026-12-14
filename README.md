@@ -258,7 +258,8 @@ Supabase stack when it's running.
 ## Stripe webhook
 
 Point a Stripe webhook at `/api/stripe-webhook` with these events:
-`checkout.session.completed`, `customer.subscription.created`,
+`checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+`customer.subscription.created`,
 `customer.subscription.updated`, `customer.subscription.deleted`,
 `customer.subscription.paused`, `customer.subscription.resumed`.
 
