@@ -104,10 +104,10 @@ describe.skipIf(!reachable)('board sync failures (D8)', () => {
     expect(new Date(row.run_after).getTime()).toBeGreaterThan(Date.now())
     expect(await health(board.slug)).toBeNull()
 
-    // After the last attempt it fails, still not recorded as missing.
+    // After the last attempt it fails and is temporarily degraded, not missing.
     await handleFailure(admin, { ...task, attempts: task.max_attempts }, err)
     expect(await taskRow(task.id)).toMatchObject({ status: 'failed' })
-    expect(await health(board.slug)).toBeNull()
+    expect(await health(board.slug)).toMatchObject({ state: 'degraded', http_status: 503 })
   })
 
   it('a malformed response fails once and never expires the board’s existing jobs', async () => {
@@ -120,7 +120,7 @@ describe.skipIf(!reachable)('board sync failures (D8)', () => {
     const task = await insertTask(board)
     await runTask(admin, task)
     expect(await taskRow(task.id)).toMatchObject({ status: 'failed', attempts: 1, last_error: `ashby/${board.slug}: HTTP 200 (malformed)` })
-    expect(await health(board.slug)).toBeNull()
+    expect(await health(board.slug)).toMatchObject({ state: 'degraded', http_status: 200 })
     const { count } = await admin.from('jobs').select('id', { count: 'exact', head: true }).eq('company_slug', board.slug).eq('is_active', true)
     expect(count).toBe(2)
   })
@@ -131,6 +131,6 @@ describe.skipIf(!reachable)('board sync failures (D8)', () => {
     const task = await insertTask(board)
     await runTask(admin, task)
     expect(await taskRow(task.id)).toMatchObject({ status: 'failed', attempts: 1, last_error: `ashby/${board.slug}: HTTP 403 (rejected)` })
-    expect(await health(board.slug)).toBeNull()
+    expect(await health(board.slug)).toMatchObject({ state: 'degraded', http_status: 403 })
   })
 })

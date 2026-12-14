@@ -84,8 +84,18 @@ export async function reevaluateOpportunity(admin: SupabaseClient, opportunityId
   if (result.matchScore === null || result.matchScore < SHORTLIST_MIN_SCORE) {
     // No longer shortlist-worthy on traceable evidence: discard the package
     // (releases its quota) and leave the opportunity for a decision.
-    await admin.from('opportunities').update({ state: 'preparing' }).eq('id', opportunityId)
-    await failPackage(admin, opportunityId, 'Discarded: re-evaluation with the current evidence rules no longer supports shortlisting.')
+    // The queue failure RPC intentionally only accepts preparing reservations.
+    // Re-enter that state explicitly for this administrator-requested discard.
+    const { error: pkgError } = await admin.from('application_packages')
+      .update({ status: 'preparing' }).eq('id', pkgRow.id).eq('opportunity_id', opportunityId)
+    if (pkgError) throw pkgError
+    const { error: oppError } = await admin.from('opportunities')
+      .update({ state: 'preparing', preparing_started_at: new Date().toISOString(), ready_at: null }).eq('id', opportunityId)
+    if (oppError) throw oppError
+    await failPackage(admin, opportunityId, 'Discarded: re-evaluation with the current evidence rules no longer supports shortlisting.', pkgRow.id)
+    const { data: discarded, error: discardError } = await admin.from('application_packages').select('status').eq('id', pkgRow.id).single()
+    if (discardError) throw discardError
+    if (discarded.status !== 'failed') throw new Error('Package discard did not release its reservation')
     report.outcome = 'discarded'
     report.detail =
       result.matchScore === null

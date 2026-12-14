@@ -1,0 +1,51 @@
+name: Local integration tests
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'lib/**'
+      - 'scripts/**'
+      - 'app/api/**'
+      - 'supabase/**'
+      - 'tests/integration/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vitest.config.mts'
+      - '.github/workflows/integration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: integration-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  local-supabase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: true
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3
+        with:
+          version: 2.122.1
+      - name: Start isolated local Supabase stack
+        run: |
+          supabase start --help
+          supabase start
+          curl --fail --silent --show-error --max-time 15 http://127.0.0.1:54321/auth/v1/health >/dev/null
+      - name: Run real local database integration tests (no paid external providers)
+        run: |
+          npx vitest run tests/integration --no-file-parallelism --reporter=default --reporter=json --outputFile=integration-results.json
+          node -e 'const r = require("./integration-results.json"); if (!r.numTotalTests || r.numPendingTests || r.numFailedTests || r.numPassedTests !== r.numTotalTests) { console.error("Integration tests were skipped or failed"); process.exit(1) } console.log("Verified " + r.numPassedTests + " integration tests with no skips")'
+      - name: Stop local stack
+        if: always()
+        run: supabase stop --no-backup
