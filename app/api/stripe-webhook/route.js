@@ -35,21 +35,33 @@ export async function POST(request) {
     if (seenError) throw seenError
     if (seen) return Response.json({ received: true, duplicate: true })
 
-    if (event.type === 'checkout.session.completed') {
+    if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') {
       const session = event.data.object
       if (session.mode === 'subscription' && session.subscription) {
         const subscriptionId = typeof session.subscription === 'string' ? session.subscription : session.subscription.id
         await syncSubscription(admin, stripe, subscriptionId, session.client_reference_id)
         const userId = session.client_reference_id
         if (!userId) throw new Error(`Checkout Session ${session.id} has no Careerely user`)
-        const { data: subscription, error: subscriptionError } = await admin
-          .from('subscriptions')
-          .select('plan, current_period_end')
-          .eq('user_id', userId)
-          .single()
-        if (subscriptionError) throw subscriptionError
-        if (!subscription.plan) throw new Error(`Checkout Session ${session.id} has no active plan`)
-        await sendSubscriptionConfirmation(admin, userId, subscription.plan, subscription.current_period_end, event.id)
+        // Checkout can complete while a delayed payment is still pending.
+        // Sync every time, but only confirm a paid, matching active subscription.
+        if (session.payment_status === 'paid') {
+          const { data: subscription, error: subscriptionError } = await admin
+            .from('subscriptions')
+            .select('stripe_subscription_id, status, plan, current_period_end')
+            .eq('user_id', userId)
+            .maybeSingle()
+          if (subscriptionError) throw subscriptionError
+          if (subscription?.stripe_subscription_id === subscriptionId) {
+            if (subscription.status === 'incomplete') {
+              // Stripe may still be activating the subscription. Allow a retry.
+              throw new Error('Paid subscription is not active yet')
+            }
+            if (subscription.status === 'active') {
+              if (!subscription.plan) throw new Error('Paid subscription has no mapped plan')
+              await sendSubscriptionConfirmation(admin, userId, subscription.plan, subscription.current_period_end, subscriptionId)
+            }
+          }
+        }
       }
     } else if (SUBSCRIPTION_EVENTS.has(event.type)) {
       const subscription = event.data.object

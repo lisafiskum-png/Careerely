@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'lib/**'
+      - 'scripts/**'
       - 'app/api/**'
       - 'supabase/**'
       - 'tests/integration/**'
