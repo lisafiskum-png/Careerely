@@ -72,7 +72,7 @@ describe.skipIf(!reachable)('subscription sync and plan limits (D6)', () => {
     const { data, error } = await admin.from('subscriptions').select('cancel_at, cancel_at_period_end').eq('user_id', userId).single()
     if (error) throw error
     expect(data.cancel_at_period_end).toBe(false)
-    expect(data.cancel_at).toBe(new Date(cancelAt * 1000).toISOString())
+    expect(Date.parse(data.cancel_at)).toBe(cancelAt * 1000)
 
     // Undoing a scheduled cancellation clears the stored timestamp on the next sync.
     await syncSubscription(admin, stripeReturning('price_pro'), subId, null)

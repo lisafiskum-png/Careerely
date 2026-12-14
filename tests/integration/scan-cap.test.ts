@@ -147,7 +147,7 @@ describe.skipIf(!reachable)('immediate scan cap for Search actions (D8)', () => 
       },
     }) as SupabaseClient
     try {
-      await runTask(holdSyncs, { id: 'nightly-test', kind: 'market_cycle', dedupe_key: null, user_id: null, search_id: null, opportunity_id: null, payload: { cycle: marketCycleKey(new Date(`${FAR_DAY}T00:00:00Z`)) }, attempts: 1, max_attempts: 3 } as never, new Date(`${FAR_DAY}T02:00:00Z`))
+      await runTask(holdSyncs, { id: crypto.randomUUID(), kind: 'market_cycle', dedupe_key: null, user_id: null, search_id: null, opportunity_id: null, payload: { cycle: marketCycleKey(new Date(`${FAR_DAY}T00:00:00Z`)) }, attempts: 1, max_attempts: 3 } as never, new Date(`${FAR_DAY}T02:00:00Z`))
       expect((await scanTasks(delayed)).map(t => t.dedupe_key)).toEqual([`scan:${delayed}:cycle:${marketCycleKey(new Date(`${FAR_DAY}T00:00:00Z`))}`])
       expect(await scanTasks(used)).toHaveLength(1) // paused: no nightly scan
     } finally {
