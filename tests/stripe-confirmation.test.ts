@@ -27,12 +27,12 @@ beforeEach(() => {
     items: { data: [{ price: { id: price }, current_period_end: 2100000000 }] },
   }) as never)
   mocks.send.mockReset().mockResolvedValue({ data: { id: 'mail' } })
+  const profile = { id: 'user', first_name: 'Demo', subscription_confirmation_sent_at: null as string | null }
   mocks.admin.mockReturnValue({
     auth: { admin: { getUserById: async () => ({ data: { user: { email: 'test@example.org' } } }) } },
     rpc: async () => ({}),
     from(table: string) {
       let key: string
-      const profile = { id: 'user', first_name: 'Demo', subscription_confirmation_sent_at: '2025-01-01' }
       return {
         select() { return this },
         eq(_: string, value: string) { key = value; return this },
@@ -40,7 +40,10 @@ beforeEach(() => {
           if (table === 'stripe_events') return { data: events.has(key) ? { id: key } : null }
           return { data: table === 'profiles' ? profile : subscription }
         },
-        async single() { return { data: profile } },
+        async single() { return { data: table === 'profiles' ? profile : subscription } },
+        update(values: Record<string, unknown>) {
+          return { eq: () => ({ is: () => { Object.assign(profile, values); return {} } }) }
+        },
         async upsert(row: Record<string, unknown>) { subscription = row; return {} },
         async insert(row: { id: string }) { events.add(row.id); return {} },
       }
@@ -115,6 +118,7 @@ it('does not confirm an older canceled checkout against a different active subsc
 
 it('confirms a new subscription after cancellation on the same profile', async () => {
   await checkout('evt_1')
+  expect(mocks.send).toHaveBeenCalledTimes(1)
   status = 'canceled'
   await checkout('evt_2')
   status = 'active'
