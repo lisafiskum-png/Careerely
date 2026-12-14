@@ -2,7 +2,7 @@ import 'server-only'
 import Anthropic from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import { z } from 'zod'
-import { AIRequestError, CLAUDE_MODEL, getAnthropic } from '../ai'
+import { AIRequestError, CLAUDE_MODEL, getAnthropic, logAIUsage } from '../ai'
 import { EVIDENCE_SIGNAL_TYPES, EVIDENCE_SOURCE_TYPES } from './schema'
 import type { RawEvaluation, Sources } from './verify'
 
@@ -93,6 +93,7 @@ export async function evaluateJob(input: EvaluationInput): Promise<RawEvaluation
     if (err instanceof Anthropic.APIError) throw new AIRequestError(err)
     throw err
   }
+  logAIUsage('job_evaluate', response)
   if (response.stop_reason === 'refusal' || response.stop_reason === 'max_tokens' || !response.parsed_output) {
     throw new EvaluationError(`Unusable evaluation response (${response.stop_reason})`)
   }

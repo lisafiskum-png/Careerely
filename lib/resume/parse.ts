@@ -1,7 +1,7 @@
 import 'server-only'
 import Anthropic from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
-import { CLAUDE_MODEL, getAnthropic } from '../ai'
+import { CLAUDE_MODEL, getAnthropic, logAIUsage } from '../ai'
 import { normalizeResume, normalizeSuggestions, ParseResultSchema, type ParseResult } from './schema'
 
 export class ResumeParseError extends Error {}
@@ -54,6 +54,7 @@ export async function parseResume(input: { text: string; pdf?: Uint8Array }): Pr
     throw err
   }
 
+  logAIUsage('resume_parse', response)
   if (response.stop_reason === 'refusal' || response.stop_reason === 'max_tokens' || !response.parsed_output) {
     console.error('resume parse: unusable response', response.stop_reason)
     throw new ResumeParseError('We couldn’t read this resume. Try another file, or a PDF export.')

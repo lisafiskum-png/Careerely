@@ -29,3 +29,29 @@ export function getAnthropic(): Anthropic {
   client ??= new Anthropic({ apiKey: env.anthropicApiKey(), timeout: AI_REQUEST_TIMEOUT_MS, maxRetries: 0 })
   return client
 }
+
+
+/** Log only provider-returned metering counters, never prompts or user identifiers.
+ * Cache creation/read tokens are separate billable categories, not part of input_tokens.
+ * Record even unusable responses, since they can still be billed.
+ */
+export function logAIUsage(operation: 'resume_parse' | 'job_evaluate' | 'package_generate', response: {
+  model: string
+  usage?: {
+    input_tokens: number
+    output_tokens: number
+    cache_creation_input_tokens?: number | null
+    cache_read_input_tokens?: number | null
+  }
+}): void {
+  const usage = response.usage
+  if (!usage) return
+  const counts = {
+    input_tokens: usage.input_tokens,
+    output_tokens: usage.output_tokens,
+    cache_creation_input_tokens: usage.cache_creation_input_tokens ?? 0,
+    cache_read_input_tokens: usage.cache_read_input_tokens ?? 0,
+  }
+  if (!Object.values(counts).every(value => Number.isSafeInteger(value) && value >= 0)) return
+  console.info('careerely.ai_usage', { operation, model: response.model, ...counts })
+}

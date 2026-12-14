@@ -306,6 +306,18 @@ async function runScanTask(admin: SupabaseClient, task: Task) {
   }
   const runId = task.payload.run_id as string
   if (phase === 'evaluate') {
+    // A scan can span several worker invocations and cross the paid-period
+    // boundary. Recheck before each metered batch, not just at scan creation.
+    if (!task.user_id) throw new Error('Scan task has no user')
+    const { data: access, error: accessError } = await admin.rpc('has_active_access', { uid: task.user_id })
+    if (accessError) throw accessError
+    if (!access) {
+      const { error: runError } = await admin.from('search_runs')
+        .update({ status: 'failed', error: 'Subscription access ended before evaluation.', finished_at: new Date().toISOString() })
+        .eq('id', runId).eq('status', 'running')
+      if (runError) throw runError
+      return complete(admin, task)
+    }
     const { remaining } = await evaluateBatch(admin, runId)
     return requeue(admin, task, { ...task.payload, phase: remaining ? 'evaluate' : 'finalize' })
   }

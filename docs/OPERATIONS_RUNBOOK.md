@@ -36,6 +36,7 @@ desktop Chrome, mobile Chrome, and mobile Safari after each release and daily.
 - Confirm provider credits and credentials without logging their values.
 - Run one controlled generation for a disposable test account.
 - Verify factual traceability and both document downloads.
+- During the controlled test, collect `careerely.ai_usage` log entries for resume parsing, job evaluations and package generation (including rejected responses). Sum input, output, cache creation and cache read tokens separately by actual model. Multiply each category by the current Anthropic price for that model and cache duration; reconcile against provider usage. Logs contain no candidate identifiers or document content. Capture during the test because runtime log retention is limited. These counters are not a spend cap or a billing ledger.
 - Retry only tasks that are still relevant, owned by an active user, within
   plan limits, and failed for a transient provider reason.
 
