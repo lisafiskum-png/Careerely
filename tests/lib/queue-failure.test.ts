@@ -31,7 +31,7 @@ const task: Task = {
 }
 
 type Write = { table: string; values: Record<string, unknown> }
-function database(options: { blockedUntil?: string; enqueueError?: Error; queryError?: Error } = {}) {
+function database(options: { blockedUntil?: string; enqueueError?: Error; queryError?: Error; activeAccess?: boolean; accessError?: Error } = {}) {
   const writes: Write[] = []
   const admin = {
     from(table: string) {
@@ -50,7 +50,7 @@ function database(options: { blockedUntil?: string; enqueueError?: Error; queryE
       }
       return query
     },
-    rpc: vi.fn().mockResolvedValue({ data: true, error: null }),
+    rpc: vi.fn().mockResolvedValue({ data: options.activeAccess ?? true, error: options.accessError ?? null }),
   } as unknown as SupabaseClient
   return { admin, writes }
 }
@@ -125,6 +125,23 @@ describe('queue recovery', () => {
     await runTask(admin, task)
     expect(generatePackage).not.toHaveBeenCalled()
     expect(writes[0].values).toMatchObject({ status: 'queued', run_after: blockedUntil, attempts: 0 })
+  })
+
+  it('releases queued package reservations if subscription access has ended', async () => {
+    const { admin, writes } = database({ activeAccess: false, blockedUntil: new Date(Date.now() + AI_FAILURE_COOLDOWN_MS).toISOString() })
+    await runTask(admin, task)
+    expect(admin.rpc).toHaveBeenCalledWith('has_active_access', { uid: 'user' })
+    expect(failPackage).toHaveBeenCalledWith(admin, 'opp', 'Subscription access ended before preparation.', 'pkg')
+    expect(generatePackage).not.toHaveBeenCalled()
+    expect(writes[0].values.status).toBe('done')
+  })
+
+  it('does not spend AI credits if the access check fails', async () => {
+    const { admin, writes } = database({ accessError: new Error('access unavailable') })
+    await expect(runTask(admin, task)).rejects.toThrow('access unavailable')
+    expect(generatePackage).not.toHaveBeenCalled()
+    expect(failPackage).not.toHaveBeenCalled()
+    expect(writes).toEqual([])
   })
 
   it('does not reserve more quota while preparation is blocked', async () => {
