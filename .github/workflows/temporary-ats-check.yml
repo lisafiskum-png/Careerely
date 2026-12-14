@@ -1,0 +1,21 @@
+name: Temporary ATS acceptance verification
+on:
+  push:
+    branches: [chatgpt/december-source-security]
+permissions:
+  contents: read
+jobs:
+  sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Verify the seventeen repaired sources with the real engine adapter
+        run: npm run sources:check -- --strict greenhouse:anthropic ashby:linear greenhouse:vercel greenhouse:airtable greenhouse:mercury greenhouse:tailscale ashby:notion ashby:plaid ashby:kraken.com ashby:trm-labs ashby:eigen-labs ashby:mistral.ai ashby:chainalysis-careers ashby:opensea ashby:uniswap greenhouse:gocardless ashby:pleo
