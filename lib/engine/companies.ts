@@ -8,8 +8,7 @@ export type AtsProvider = 'greenhouse' | 'lever' | 'ashby'
 export type CompanyBoard = { provider: AtsProvider; slug: string; company: string }
 
 export const COMPANY_BOARDS: CompanyBoard[] = [
-  // greenhouse
-  // Provider migrations verified against official boards, December 2026.
+  // Preserve registry ordering to keep staggered source schedules stable.
   { provider: 'greenhouse', slug: 'stripe', company: 'Stripe' },
   { provider: 'greenhouse', slug: 'shopify', company: 'Shopify' },
   { provider: 'greenhouse', slug: 'airbnb', company: 'Airbnb' },
@@ -37,7 +36,7 @@ export const COMPANY_BOARDS: CompanyBoard[] = [
   { provider: 'greenhouse', slug: 'revolut', company: 'Revolut' },
   { provider: 'greenhouse', slug: 'coinbase', company: 'Coinbase' },
   { provider: 'greenhouse', slug: 'gemini', company: 'Gemini' },
-  { provider: 'greenhouse', slug: 'chainalysis', company: 'Chainalysis' },
+  { provider: 'ashby', slug: 'chainalysis-careers', company: 'Chainalysis' },
   { provider: 'greenhouse', slug: 'fireblocks', company: 'Fireblocks' },
   { provider: 'greenhouse', slug: 'bitgo', company: 'BitGo' },
   { provider: 'greenhouse', slug: 'anchorage', company: 'Anchorage Digital' },
@@ -46,8 +45,8 @@ export const COMPANY_BOARDS: CompanyBoard[] = [
   { provider: 'greenhouse', slug: 'alchemy', company: 'Alchemy' },
   { provider: 'greenhouse', slug: 'paxos', company: 'Paxos' },
   { provider: 'greenhouse', slug: 'blockdaemon', company: 'Blockdaemon' },
-  { provider: 'greenhouse', slug: 'uniswaplabs', company: 'Uniswap' },
-  { provider: 'greenhouse', slug: 'opensea', company: 'OpenSea' },
+  { provider: 'ashby', slug: 'uniswap', company: 'Uniswap' },
+  { provider: 'ashby', slug: 'opensea', company: 'OpenSea' },
   { provider: 'greenhouse', slug: 'worldcoin', company: 'Worldcoin' },
   { provider: 'greenhouse', slug: 'elliptic', company: 'Elliptic' },
   { provider: 'ashby', slug: 'trm-labs', company: 'TRM Labs' },
@@ -63,7 +62,6 @@ export const COMPANY_BOARDS: CompanyBoard[] = [
   { provider: 'greenhouse', slug: 'persona', company: 'Persona' },
   { provider: 'greenhouse', slug: 'alloy', company: 'Alloy' },
   { provider: 'greenhouse', slug: 'ebury', company: 'Ebury' },
-  // lever
   { provider: 'greenhouse', slug: 'airtable', company: 'Airtable' },
   { provider: 'lever', slug: 'webflow', company: 'Webflow' },
   { provider: 'lever', slug: 'loom', company: 'Loom' },
@@ -75,8 +73,8 @@ export const COMPANY_BOARDS: CompanyBoard[] = [
   { provider: 'greenhouse', slug: 'tailscale', company: 'Tailscale' },
   { provider: 'lever', slug: 'deel', company: 'Deel' },
   { provider: 'lever', slug: 'remote', company: 'Remote' },
-  { provider: 'lever', slug: 'gocardless', company: 'GoCardless' },
-  { provider: 'lever', slug: 'pleo', company: 'Pleo' },
+  { provider: 'greenhouse', slug: 'gocardless', company: 'GoCardless' },
+  { provider: 'ashby', slug: 'pleo', company: 'Pleo' },
   { provider: 'lever', slug: 'polygon-technology', company: 'Polygon' },
   { provider: 'lever', slug: 'dydx', company: 'dYdX' },
   { provider: 'lever', slug: 'messari', company: 'Messari' },
@@ -86,7 +84,6 @@ export const COMPANY_BOARDS: CompanyBoard[] = [
   { provider: 'lever', slug: 'nansen', company: 'Nansen' },
   { provider: 'lever', slug: 'bybit', company: 'Bybit' },
   { provider: 'lever', slug: 'okx', company: 'OKX' },
-  // ashby
   { provider: 'greenhouse', slug: 'anthropic', company: 'Anthropic' },
   { provider: 'ashby', slug: 'openai', company: 'OpenAI' },
   { provider: 'ashby', slug: 'mistral.ai', company: 'Mistral AI' },
